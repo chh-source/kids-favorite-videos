@@ -27,5 +27,15 @@ window.TOPICS = [
     {id:'L4kJytLNloQ', t:'사이좋게 지내요', ch:'꼬마버스 타요'},
     {id:'OM2JDQVNUmU', t:'꼬마자동차들의 운동회', ch:'뽀로로와 노래해요'},
     {id:'F9vnkRyb-5I', t:'빵을 구워요', ch:'뽀로로와 노래해요'}
+  ]},
+  {key:'katuri', name:'까투리', emoji:'🐣', color:'#b0763a', note:'엄마까투리와 아기 꺼병이들', videos:[
+    {id:'YRxyORty_j4', t:'1화 엄마는 다 알아!', ch:'엄마까투리 (슈퍼윙스)'},
+    {id:'n6U1kBSXYyI', t:'병아리네 놀러가요!', ch:'엄마 까투리'},
+    {id:'U6x8FEnNTGQ', t:'소년과 꺼병이', ch:'엄마 까투리'},
+    {id:'AB90fdC-GlA', t:'엄마가 웃어주면 (율동 동요)', ch:'엄마까투리 (슈퍼윙스)'},
+    {id:'DcORB3lSMio', t:'팡팡이 (율동 동요)', ch:'엄마까투리 (슈퍼윙스)'},
+    {id:'aFh7DkKr6t4', t:'똥똥똥 (율동 동요)', ch:'엄마까투리 (슈퍼윙스)'},
+    {id:'YdiUtlhspWk', t:'아기별', ch:'엄마 까투리'},
+    {id:'4CywxP9oVR4', t:'씨앗의 여행', ch:'엄마 까투리'}
   ]}
 ];
