@@ -74,7 +74,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 #hint{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;background:rgba(0,0,0,.55);color:#fff;padding:8px 14px;border-radius:99px;font-size:14px;pointer-events:none;transition:opacity .6s;white-space:nowrap}
 #dot{position:absolute;z-index:3;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid rgba(255,255,255,.8);pointer-events:none;opacity:0;transition:opacity .3s}
 .ov{position:absolute;inset:0;z-index:4;display:none;place-items:center;text-align:center;color:#fff;background:rgba(0,0,0,.6)}
-#play{background:transparent}
+.ov .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;padding:0 16px}
+.ov .ghost{background:rgba(255,255,255,.9)!important;color:#22282d!important}
 .ov button{font:inherit;font-family:Jua,sans-serif;font-size:24px;min-width:200px;min-height:64px;border-radius:99px;border:0;background:var(--accent);color:#fff;cursor:pointer}
 .ov p{font-family:Jua,sans-serif;font-size:34px;margin:0 0 18px}
 .ov .e{font-size:72px;line-height:1}
@@ -99,12 +100,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <div class="lock">
   <div>
     <b class="j">아기 잠금</b>
-    <p>켜면 재생 중 화면을 눌러도 반응하지 않아요. 같은 곳을 3번 연속 누르면 목록으로 돌아와요.</p>
+    <p>켜면 재생 중 화면을 눌러도 반응하지 않아요. 같은 곳을 3번 연속 누르면 일시정지돼요.</p>
   </div>
   <button class="sw" id="sw" role="switch" aria-checked="true" aria-label="아기 잠금"></button>
 </div>
 
 <main id="main"></main>
+<p id="err" style="display:none;margin:0 0 20px;color:#b3261e"></p>
 <footer>영상은 유튜브에 있는 것을 연결해 보여줘요. 부모 설정은 오른쪽 위 ⚙️를 2초 길게 누르면 열려요. 아이폰 홈 쓸어올리기는 웹에서 막을 수 없으니, 꼭 막아야 하면 아이폰 설정의 "사용법 유도 접근"을 함께 쓰세요.</footer>
 </div>
 
@@ -127,13 +129,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div id="pl"></div>
   <div id="shield"></div>
   <div id="dot"></div>
-  <div id="hint">같은 곳을 3번 톡톡톡 누르면 목록으로</div>
-  <div class="ov" id="play"><button id="playBtn">▶ 재생</button></div>
-  <div class="ov" id="done"><div><p>다 봤어요!</p><button id="doneBtn">목록으로</button></div></div>
+  <div id="hint"></div>
+  <div class="ov" id="pause"><div><p>잠깐 멈췄어요</p><div class="row"><button id="resumeBtn">▶ 계속 보기</button><button id="pauseList" class="ghost">목록으로</button></div></div></div>
+  <div class="ov" id="done"><div><p>다 봤어요!</p><div class="row"><button id="againBtn">다시 보기</button><button id="doneBtn" class="ghost">목록으로</button></div></div></div>
   <div class="ov" id="limit"><div><div class="e">👋</div><p>오늘은 여기까지!</p><button id="limitBtn">목록으로</button></div></div>
   <button class="back" id="back">← 목록</button>
 </div>
 
+<script>
+window.onerror=function(m,s,l,c){var e=document.getElementById('err');if(e){e.style.display='block';e.textContent='오류: '+m+' ('+l+':'+c+') 이 화면을 캡처해서 보내주세요.'}};
+</script>
 <script src="videos.js"></script>
 <script>
 {
@@ -205,20 +210,24 @@ $('#cAuto').addEventListener('click', e=>{const b=e.target.closest('.chip'); if(
 $('#reset').addEventListener('click', ()=>{sess=freshSess(); saveSess(); drawSettings(); render()});
 
 /* ---------- player ---------- */
-let player=null, apiReady=false, pending=null, stallTimer=null, hintTimer=null, wake=null, tick=null, curId=null, counted=false;
+let player=null, apiReady=false, pending=null, stallTimer=null, hintTimer=null, wake=null, tick=null, curId=null, counted=false, muted=false, paused=false;
 window.onYouTubeIframeAPIReady = () => {apiReady=true; if(pending){const id=pending;pending=null;makePlayer(id)}};
 const tag=document.createElement('script'); tag.src='https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
 
-function showOv(id){ ['#play','#done','#limit'].forEach(s=>$(s).style.display = s===id ? 'grid' : 'none') }
+function showOv(id){ ['#pause','#done','#limit'].forEach(s=>$(s).style.display = s===id ? 'grid' : 'none') }
+function showHint(text, ms){
+  const h=$('#hint'); h.textContent=text; h.style.display='block'; h.style.opacity=1;
+  clearTimeout(hintTimer); hintTimer=setTimeout(()=>h.style.opacity=0, ms||3500);
+}
+/* 목록에서 누른 그 순간에 플레이어를 만들어야 아이패드/아이폰이 재생을 허락해요 */
 function openVideo(id){
   if(limitHit()){ render(); return; }
   const st=$('#stage');
   st.classList.add('on'); st.classList.toggle('free', !locked); st.setAttribute('aria-hidden','false');
-  $('#shield').classList.toggle('pass', !locked); $('#shield').style.display = locked ? 'block' : 'none';
-  showOv(null);
-  const h=$('#hint'); h.style.display = locked ? 'block' : 'none'; h.style.opacity=1;
-  clearTimeout(hintTimer); hintTimer=setTimeout(()=>h.style.opacity=0,3500);
-  try{ if(!document.fullscreenElement && st.requestFullscreen) st.requestFullscreen().catch(()=>{}); else if(st.webkitRequestFullscreen) st.webkitRequestFullscreen(); }catch(e){}
+  $('#shield').style.display = locked ? 'block' : 'none';
+  showOv(null); paused=false; muted=false; taps=[];
+  if(locked) showHint('같은 곳을 3번 톡톡톡 누르면 일시정지'); else $('#hint').style.display='none';
+  try{ if(st.requestFullscreen){ const r=st.requestFullscreen(); if(r&&r.catch) r.catch(()=>{}); } else if(st.webkitRequestFullscreen) st.webkitRequestFullscreen(); }catch(e){}
   try{ if(!wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{}); }catch(e){}
   curId=id; counted=false;
   if(apiReady) makePlayer(id); else pending=id;
@@ -230,17 +239,28 @@ function makePlayer(id){
     playerVars:{autoplay:1, playsinline:1, rel:0, modestbranding:1, fs:0, iv_load_policy:3, disablekb:1, controls: locked?0:1},
     events:{onReady:e=>{try{e.target.playVideo()}catch(x){} armStall()}, onStateChange:onState}});
 }
-function armStall(){clearTimeout(stallTimer); stallTimer=setTimeout(()=>{ if(!player||!player.getPlayerState||player.getPlayerState()!==1) showOv('#play') },1800)}
+/* 소리 있는 자동재생이 막히면 음소거로 바로 재생하고, 화면을 한 번 누르면 소리를 켜요 */
+function armStall(){
+  clearTimeout(stallTimer);
+  stallTimer=setTimeout(()=>{
+    if(!player||!player.getPlayerState||paused) return;
+    if(player.getPlayerState()!==1){
+      try{player.mute(); player.playVideo()}catch(e){}
+      muted=true; showHint('소리가 꺼져 있어요 · 화면을 한 번 누르면 소리가 켜져요', 6000);
+    }
+  },1200);
+}
 function startTick(){ if(tick) return; tick=setInterval(()=>{ sess.sec++; saveSess(); if(maxMin && sess.sec>=maxMin*60) stopForLimit(); },1000) }
 function stopTick(){ clearInterval(tick); tick=null }
-function stopForLimit(){ stopTick(); try{player.pauseVideo()}catch(e){} $('#shield').classList.add('pass'); showOv('#limit') }
+function stopForLimit(){ stopTick(); paused=true; try{player.pauseVideo()}catch(e){} $('#hint').style.opacity=0; showOv('#limit') }
 function nextId(){
   const T=TOPICS.find(t=>t.key===tkey), i=T.videos.findIndex(v=>v.id===curId);
   return i>=0 && i<T.videos.length-1 ? T.videos[i+1].id : null;
 }
 function onState(e){
   if(e.data===1){
-    showOv(null); clearTimeout(stallTimer); if(locked) $('#shield').classList.remove('pass');
+    clearTimeout(stallTimer);
+    if(paused){ try{player.pauseVideo()}catch(x){} return; }
     if(!counted){ counted=true; sess.count++; if(!sess.seen.includes(curId)) sess.seen.push(curId); saveSess(); }
     startTick();
   } else stopTick();
@@ -248,42 +268,58 @@ function onState(e){
     if(limitHit()){ stopForLimit(); return; }
     const n = autoNext && nextId();
     if(n){ curId=n; counted=false; try{player.loadVideoById(n)}catch(x){ makePlayer(n) } }
-    else { $('#shield').classList.add('pass'); showOv('#done'); }
+    else { $('#hint').style.opacity=0; showOv('#done'); }
   }
 }
-/* 자동재생이 막힌 기기: 재생 버튼을 누르면 다음 한 번의 터치만 영상으로 통과시켜요 */
-$('#playBtn').addEventListener('click', () => {
-  showOv(null);
-  try{player.playVideo()}catch(e){}
-  setTimeout(()=>{ if(player&&player.getPlayerState&&player.getPlayerState()!==1){ $('#shield').classList.add('pass'); $('#hint').textContent='영상 가운데를 한 번 눌러 재생해 주세요'; $('#hint').style.opacity=1 } },700);
-});
+function unmute(){ if(muted&&player){ try{player.unMute(); player.setVolume(100); player.playVideo()}catch(e){} muted=false; $('#hint').style.opacity=0 } }
+function pauseVideo(){
+  paused=true; stopTick(); try{player.pauseVideo()}catch(e){}
+  showOv('#pause'); $('#hint').style.opacity=0;
+}
+function resumeVideo(){
+  if(limitHit()){ stopForLimit(); return; }
+  paused=false; showOv(null);
+  try{ if(muted){player.unMute(); muted=false} player.playVideo() }catch(e){}
+}
+function replay(){
+  if(limitHit()){ stopForLimit(); return; }
+  showOv(null); paused=false; counted=false; try{player.seekTo(0,true); player.playVideo()}catch(e){}
+}
 function closeVideo(){
-  clearTimeout(stallTimer); stopTick();
+  clearTimeout(stallTimer); stopTick(); paused=false;
   if(player){try{player.destroy()}catch(e){} player=null}
-  $('#pl').innerHTML=''; $('#hint').textContent='같은 곳을 3번 톡톡톡 누르면 목록으로';
-  showOv(null);
+  $('#pl').innerHTML=''; showOv(null);
   const st=$('#stage'); st.classList.remove('on','free'); st.setAttribute('aria-hidden','true');
   try{ if(document.fullscreenElement) document.exitFullscreen(); else if(document.webkitFullscreenElement) document.webkitExitFullscreen(); }catch(e){}
   try{ if(wake){wake.release(); wake=null} }catch(e){}
   render();
 }
+$('#resumeBtn').addEventListener('click', resumeVideo);
+$('#pauseList').addEventListener('click', closeVideo);
+$('#againBtn').addEventListener('click', replay);
 $('#doneBtn').addEventListener('click', closeVideo);
 $('#limitBtn').addEventListener('click', closeVideo);
 $('#back').addEventListener('click', closeVideo);
 
-/* 잠금 해제: 1.5초 안에, 반지름 50px 안의 같은 곳을 3번 */
+/* 아기 잠금: 화면 터치는 무시, 1.5초 안에 반지름 50px 안의 같은 곳을 3번 누르면 일시정지 */
 let taps=[];
 const dot=$('#dot');
-$('#shield').addEventListener('pointerdown', e => {
-  e.preventDefault();
-  const now=Date.now(), p={x:e.clientX,y:e.clientY,t:now};
+function onTap(x,y){
+  unmute();
+  const now=Date.now(), p={x:x,y:y,t:now};
   taps = taps.filter(q => now-q.t < 1500 && Math.hypot(q.x-p.x,q.y-p.y) < 50);
   taps.push(p);
   dot.style.left=p.x+'px'; dot.style.top=p.y+'px';
   dot.style.opacity = taps.length>=2 ? .9 : 0;
-  if(taps.length>=3){ taps=[]; dot.style.opacity=0; closeVideo(); }
-}, {passive:false});
-['contextmenu','touchstart','touchmove','gesturestart'].forEach(ev => $('#shield').addEventListener(ev, e => e.preventDefault(), {passive:false}));
+  if(taps.length>=3){ taps=[]; dot.style.opacity=0; pauseVideo(); }
+}
+const sh=$('#shield');
+if(window.PointerEvent){
+  sh.addEventListener('pointerdown', e => { e.preventDefault(); onTap(e.clientX,e.clientY) }, {passive:false});
+}else{
+  sh.addEventListener('touchstart', e => { e.preventDefault(); const t=e.changedTouches[0]; onTap(t.clientX,t.clientY) }, {passive:false});
+}
+['contextmenu','touchstart','touchmove','gesturestart'].forEach(ev => sh.addEventListener(ev, e => e.preventDefault(), {passive:false}));
 
 setLock(locked);
 render();
