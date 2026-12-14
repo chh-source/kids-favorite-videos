@@ -141,7 +141,7 @@ window.onerror=function(m,s,l,c){var e=document.getElementById('err');if(e){e.st
 </script>
 <script src="videos.js"></script>
 <script>
-{
+(function(){
 const TOPICS = window.TOPICS || [];
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -323,7 +323,7 @@ if(window.PointerEvent){
 
 setLock(locked);
 render();
-}
+})();
 </script>
 </body>
 </html>
