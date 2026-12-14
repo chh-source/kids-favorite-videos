@@ -37,5 +37,19 @@ window.TOPICS = [
     {id:'aFh7DkKr6t4', t:'똥똥똥 (율동 동요)', ch:'엄마까투리 (슈퍼윙스)'},
     {id:'YdiUtlhspWk', t:'아기별', ch:'엄마 까투리'},
     {id:'4CywxP9oVR4', t:'씨앗의 여행', ch:'엄마 까투리'}
+  ]},
+  {key:'santa', name:'산타', emoji:'🎅', color:'#c8423b', note:'산타 할아버지랑 친해지기 (노래 → 변신 → 실제 산타 순서)', videos:[
+    {id:'8HZSx9qduK8', t:'산타 할아버지께 (노래)', ch:'뽀로로'},
+    {id:'CvQA2F1nUEE', t:'오늘 밤에 산타 할아버지가 오신대!', ch:'EBS 키즈'},
+    {id:'_qjJG_bCNlU', t:'꼬마 산타로 변신!', ch:'EBS 딩동댕유치원'},
+    {id:'dk5SsdObSPQ', t:'산타가 된 번개타운 친구들', ch:'EBS 모여라 딩동댕'},
+    {id:'DNCM1eEFDpo', t:'산타 옷을 입어요 (변신 과정)', ch:'Nathan Spies'},
+    {id:'3E_IeZFsfAE', t:'산타 할아버지가 왔어요 (사실은 삼촌)', ch:'다나솔라'},
+    {id:'kF6a7ShRc-U', t:'산타가 된 교장선생님', ch:'YTN'},
+    {id:'o3PORF-X02s', t:'산타 할아버지의 깜짝 선물', ch:'무등일보'},
+    {id:'KVgeFrEgT_4', t:'엘모가 산타를 만나요', ch:'세서미 스트리트'},
+    {id:'vWyG9GI8Ilc', t:'엘모와 그로버, 산타에게 인사해요', ch:'세서미 스트리트'},
+    {id:'RIJCyU5mx7o', t:'산타 할아버지가 책을 읽어줘요', ch:'Kids Storytime'},
+    {id:'iINP0EW4J9w', t:'산타 할아버지와 이야기 시간', ch:'City of Orlando'}
   ]}
 ];
