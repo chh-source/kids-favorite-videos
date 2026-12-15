@@ -80,7 +80,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .ov p{font-family:Jua,sans-serif;font-size:34px;margin:0 0 18px}
 .ov .e{font-size:72px;line-height:1}
 #stage .back{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:5;min-height:44px;padding:0 16px;border-radius:99px;border:0;background:rgba(255,255,255,.85);font:inherit;cursor:pointer;display:none}
-#stage.free .back{display:block}
+#stage.free .back,#stage.unl .back{display:block}
+#relock{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:5;min-height:44px;padding:0 16px;border-radius:99px;border:0;background:#fff;color:#1f2a22;font:inherit;font-weight:700;cursor:pointer;display:none}
+#stage.unl #relock{display:block}
 @media (prefers-reduced-motion:reduce){.sw::after,#hint,#dot,.gear.hold circle{transition:none}}
 </style>
 </head>
@@ -100,7 +102,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <div class="lock">
   <div>
     <b class="j">아기 잠금</b>
-    <p>켜면 재생 중 화면을 눌러도 반응하지 않아요. 같은 곳을 3번 연속 누르면 일시정지돼요.</p>
+    <p>켜면 재생 중 화면을 눌러도 반응하지 않아요. 같은 곳을 3번 연속 누르면 잠금이 풀려 영상 이동, 광고 건너뛰기를 할 수 있어요.</p>
   </div>
   <button class="sw" id="sw" role="switch" aria-checked="true" aria-label="아기 잠금"></button>
 </div>
@@ -130,9 +132,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div id="shield"></div>
   <div id="dot"></div>
   <div id="hint"></div>
-  <div class="ov" id="pause"><div><p>잠깐 멈췄어요</p><div class="row"><button id="resumeBtn">▶ 계속 보기</button><button id="pauseList" class="ghost">목록으로</button></div></div></div>
   <div class="ov" id="done"><div><p>다 봤어요!</p><div class="row"><button id="againBtn">다시 보기</button><button id="doneBtn" class="ghost">목록으로</button></div></div></div>
   <div class="ov" id="limit"><div><div class="e">👋</div><p>오늘은 여기까지!</p><button id="limitBtn">목록으로</button></div></div>
+  <button id="relock">🔒 다시 잠그기</button>
   <button class="back" id="back">← 목록</button>
 </div>
 
@@ -214,7 +216,7 @@ let player=null, apiReady=false, pending=null, stallTimer=null, hintTimer=null, 
 window.onYouTubeIframeAPIReady = () => {apiReady=true; if(pending){const id=pending;pending=null;makePlayer(id)}};
 const tag=document.createElement('script'); tag.src='https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
 
-function showOv(id){ ['#pause','#done','#limit'].forEach(s=>$(s).style.display = s===id ? 'grid' : 'none') }
+function showOv(id){ ['#done','#limit'].forEach(s=>$(s).style.display = s===id ? 'grid' : 'none') }
 function showHint(text, ms){
   const h=$('#hint'); h.textContent=text; h.style.display='block'; h.style.opacity=1;
   clearTimeout(hintTimer); hintTimer=setTimeout(()=>h.style.opacity=0, ms||3500);
@@ -223,10 +225,10 @@ function showHint(text, ms){
 function openVideo(id){
   if(limitHit()){ render(); return; }
   const st=$('#stage');
-  st.classList.add('on'); st.classList.toggle('free', !locked); st.setAttribute('aria-hidden','false');
+  st.classList.add('on'); st.classList.remove('unl'); st.classList.toggle('free', !locked); st.setAttribute('aria-hidden','false');
   $('#shield').style.display = locked ? 'block' : 'none';
   showOv(null); paused=false; muted=false; taps=[];
-  if(locked) showHint('같은 곳을 3번 톡톡톡 누르면 일시정지'); else $('#hint').style.display='none';
+  if(locked) showHint('같은 곳을 3번 톡톡톡 누르면 잠금 풀림'); else $('#hint').style.display='none';
   try{ if(st.requestFullscreen){ const r=st.requestFullscreen(); if(r&&r.catch) r.catch(()=>{}); } else if(st.webkitRequestFullscreen) st.webkitRequestFullscreen(); }catch(e){}
   try{ if(!wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{}); }catch(e){}
   curId=id; counted=false;
@@ -236,7 +238,7 @@ function makePlayer(id){
   if(player){try{player.destroy()}catch(e){} player=null}
   $('#pl').innerHTML='<div id="yt"></div>';
   player = new YT.Player('yt', {host:'https://www.youtube-nocookie.com', videoId:id,
-    playerVars:{autoplay:1, playsinline:1, rel:0, modestbranding:1, fs:0, iv_load_policy:3, disablekb:1, controls: locked?0:1},
+    playerVars:{autoplay:1, playsinline:1, rel:0, modestbranding:1, fs:0, iv_load_policy:3, disablekb:1, controls:1},
     events:{onReady:e=>{try{e.target.playVideo()}catch(x){} armStall()}, onStateChange:onState}});
 }
 /* 소리 있는 자동재생이 막히면 음소거로 바로 재생하고, 화면을 한 번 누르면 소리를 켜요 */
@@ -272,15 +274,6 @@ function onState(e){
   }
 }
 function unmute(){ if(muted&&player){ try{player.unMute(); player.setVolume(100); player.playVideo()}catch(e){} muted=false; $('#hint').style.opacity=0 } }
-function pauseVideo(){
-  paused=true; stopTick(); try{player.pauseVideo()}catch(e){}
-  showOv('#pause'); $('#hint').style.opacity=0;
-}
-function resumeVideo(){
-  if(limitHit()){ stopForLimit(); return; }
-  paused=false; showOv(null);
-  try{ if(muted){player.unMute(); muted=false} player.playVideo() }catch(e){}
-}
 function replay(){
   if(limitHit()){ stopForLimit(); return; }
   showOv(null); paused=false; counted=false; try{player.seekTo(0,true); player.playVideo()}catch(e){}
@@ -289,19 +282,28 @@ function closeVideo(){
   clearTimeout(stallTimer); stopTick(); paused=false;
   if(player){try{player.destroy()}catch(e){} player=null}
   $('#pl').innerHTML=''; showOv(null);
-  const st=$('#stage'); st.classList.remove('on','free'); st.setAttribute('aria-hidden','true');
+  const st=$('#stage'); st.classList.remove('on','free','unl'); st.setAttribute('aria-hidden','true');
   try{ if(document.fullscreenElement) document.exitFullscreen(); else if(document.webkitFullscreenElement) document.webkitExitFullscreen(); }catch(e){}
   try{ if(wake){wake.release(); wake=null} }catch(e){}
   render();
 }
-$('#resumeBtn').addEventListener('click', resumeVideo);
-$('#pauseList').addEventListener('click', closeVideo);
 $('#againBtn').addEventListener('click', replay);
 $('#doneBtn').addEventListener('click', closeVideo);
 $('#limitBtn').addEventListener('click', closeVideo);
 $('#back').addEventListener('click', closeVideo);
+$('#relock').addEventListener('click', relockVideo);
 
-/* 아기 잠금: 화면 터치는 무시, 1.5초 안에 반지름 50px 안의 같은 곳을 3번 누르면 일시정지 */
+/* 아기 잠금: 화면 터치는 무시, 1.5초 안에 반지름 50px 안의 같은 곳을 3번 누르면
+   이 영상에서만 잠금이 풀려 유튜브 화면(시간 이동, 광고 건너뛰기)을 직접 만질 수 있어요.
+   [🔒 다시 잠그기]로 다시 막고, 다음 영상은 처음부터 잠긴 채로 열려요. */
+function unlockVideo(){
+  $('#shield').style.display='none'; $('#stage').classList.add('unl');
+  showHint('잠금이 풀렸어요 · 영상 이동, 광고 건너뛰기 가능', 4000);
+}
+function relockVideo(){
+  taps=[]; $('#shield').style.display='block'; $('#stage').classList.remove('unl');
+  showHint('다시 잠갔어요 · 같은 곳을 3번 톡톡톡 누르면 잠금 풀림');
+}
 let taps=[];
 const dot=$('#dot');
 function onTap(x,y){
@@ -311,7 +313,7 @@ function onTap(x,y){
   taps.push(p);
   dot.style.left=p.x+'px'; dot.style.top=p.y+'px';
   dot.style.opacity = taps.length>=2 ? .9 : 0;
-  if(taps.length>=3){ taps=[]; dot.style.opacity=0; pauseVideo(); }
+  if(taps.length>=3){ taps=[]; dot.style.opacity=0; unlockVideo(); }
 }
 const sh=$('#shield');
 if(window.PointerEvent){
